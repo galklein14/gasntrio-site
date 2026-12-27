@@ -10,7 +10,7 @@ media:
 content:
   # ---------- Shows ----------
   - name: shows
-    label: "הופעות (נוסף על Bandsintown)"
+    label: "הופעות (כותרת ותמונה להופעות מ-Bandsintown, והופעות נוספות)"
     type: file
     path: content/shows.json
     format: json
@@ -19,13 +19,14 @@ content:
         collapsed: true
         summary: "{date} · {title_he}"
     fields:
-      - { name: date, label: "תאריך", type: date, required: true, options: { format: yyyy-MM-dd } }
-      - { name: time, label: "שעה (למשל 20:30)", type: string }
-      - { name: title_he, label: "שם ההופעה · עברית", type: string, required: true }
-      - { name: title_en, label: "שם ההופעה · English", type: string }
-      - { name: place_he, label: "מקום ועיר · עברית", type: string }
-      - { name: place_en, label: "מקום ועיר · English", type: string }
-      - { name: tickets, label: "קישור לכרטיסים", type: string }
+      - { name: date, label: "תאריך · אם יש באותו יום הופעה ב-Bandsintown, הכותרת והתמונה יתווספו אליה", type: date, required: true, options: { format: yyyy-MM-dd } }
+      - { name: title_he, label: "שם התכנית / ההופעה · עברית", type: string }
+      - { name: title_en, label: "שם התכנית / ההופעה · English", type: string }
+      - { name: image, label: "תמונה להופעה", type: image }
+      - { name: time, label: "שעה (למשל 20:30) · רק להופעה שאינה ב-Bandsintown", type: string }
+      - { name: place_he, label: "מקום ועיר · עברית (להופעה מ-Bandsintown אפשר להשאיר ריק)", type: string }
+      - { name: place_en, label: "מקום ועיר · English (להופעה מ-Bandsintown אפשר להשאיר ריק)", type: string }
+      - { name: tickets, label: "קישור לכרטיסים (להופעה מ-Bandsintown אפשר להשאיר ריק)", type: string }
 
   # ---------- Music ----------
   - name: music

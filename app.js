@@ -19,6 +19,7 @@
   const UI = {
     tickets: ["Tickets", "כרטיסים"], noShows: ["No public shows on the calendar right now. Book us for your event!", "כרגע אין הופעות פתוחות לקהל ביומן. אפשר להזמין אותנו לאירוע שלכם!"],
     follow: ["Get show alerts on Bandsintown", "קבלו התראות על הופעות ב-Bandsintown"],
+    rsvp: ["RSVP", "אישור הגעה"],
     play: ["Play", "ניגון"], bio: ["Bio", "ביוגרפיה"], site: ["Website", "לאתר"],
     sending: ["Sending…", "שולח…"], sent: ["Thank you! We'll get back to you soon.", "תודה! נחזור אליכם בקרוב."],
     failed: ["The message wasn't sent. Please try again, or write to us directly.", "ההודעה לא נשלחה. נסו שוב, או כתבו לנו ישירות."],
@@ -83,45 +84,87 @@
       !fullBio && L(m, "bio") ? h("details", {}, h("summary", { text: u("bio") }), h("p", { text: L(m, "bio") }), m.website ? h("p", {}, h("a", { href: m.website, target: "_blank", rel: "noopener", text: u("site") })) : null) : null,
     ))));
 
-  // Shows: hand-added list + Bandsintown widget
+  // Shows: Bandsintown events (fetched) merged with the hand-added list in content/shows.json.
+  // A hand-added show on the same date as a Bandsintown show adds its title and image to it.
   const today = new Date().toISOString().slice(0, 10);
   const list = $("#shows-list");
-  if (list) {
-    const up = (shows || []).filter((s) => s.date && s.date >= today).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || ""))).slice(0, Number(list.dataset.limit) || undefined);
-    const loc = lang === "en" ? "en-GB" : "he-IL";
-    list.replaceChildren(...(up.length ? up.map((s) => {
-      const d = new Date(s.date + "T12:00:00");
-      return h("article", { class: "show" },
-        h("div", { class: "show-date" }, h("b", { text: String(d.getDate()).padStart(2, "0") }), h("span", { text: d.toLocaleDateString(loc, { month: "short" }) })),
-        h("div", {}, h("h3", { text: L(s, "title") }), h("p", { text: [d.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), s.time, L(s, "place")].filter(Boolean).join(" · ") })),
-        s.tickets ? h("a", { class: "btn small", href: s.tickets, target: "_blank", rel: "noopener", text: u("tickets") }) : null);
-    }) : [h("p", { class: "empty", text: u("noShows") })]));
+  const bitBox = $("#bit-box");
+  const bitId = g.bandsintown?.artist_id;
+  async function bitEvents() {
+    if (!bitId) return [];
+    const r = await fetch(`https://rest.bandsintown.com/artists/id_${bitId}/events?app_id=js_gasntrio.com`);
+    if (!r.ok) throw new Error("bandsintown");
+    const j = await r.json();
+    if (!Array.isArray(j)) throw new Error("bandsintown");
+    return j;
   }
-  const bit = $("#bit");
-  if (bit && g.bandsintown?.artist_id) {
+  function bitWidget() {
+    // Fallback if the Bandsintown data can't be read: the stock widget, as before.
+    const bit = $("#bit");
+    if (!bit || !bitId) { if (bitBox) bitBox.hidden = true; return; }
     bit.replaceChildren(h("a", {
-      class: "bit-widget-initializer",
-      "data-artist-name": `id_${g.bandsintown.artist_id}`,
-      "data-language": "en",
-      "data-display-past-dates": "false",
-      "data-display-limit": "all",
-      "data-auto-style": "false",
-      "data-background-color": "#FFF8E6",
-      "data-text-color": "#1B1B2A",
-      "data-link-color": "#E4573D",
-      "data-separator-color": "rgba(72,73,120,0.25)",
-      "data-font": "Assistant",
-      "data-display-start-time": "true",
-      "data-event-ticket-cta-bg-color": "#E4573D",
-      "data-event-ticket-cta-text-color": "#FFFFFF",
-      "data-event-ticket-cta-border-radius": "99px",
-      "data-follow-section-cta-bg-color": "#484978",
-      "data-display-play-my-city": "false",
+      class: "bit-widget-initializer", "data-artist-name": `id_${bitId}`, "data-language": "en",
+      "data-display-past-dates": "false", "data-display-limit": "all", "data-auto-style": "false",
+      "data-background-color": "#FFF8E6", "data-text-color": "#1B1B2A", "data-link-color": "#E4573D",
+      "data-separator-color": "rgba(72,73,120,0.25)", "data-font": "Assistant", "data-display-start-time": "true",
+      "data-event-ticket-cta-bg-color": "#E4573D", "data-event-ticket-cta-text-color": "#FFFFFF",
+      "data-event-ticket-cta-border-radius": "99px", "data-follow-section-cta-bg-color": "#484978", "data-display-play-my-city": "false",
     }), h("p", { class: "follow" }, h("a", { href: g.bandsintown.url, target: "_blank", rel: "noopener", text: u("follow") })));
     const sc = document.createElement("script");
     sc.src = "https://widgetv3.bandsintown.com/main.min.js"; sc.charset = "utf-8"; sc.async = true;
     document.body.append(sc);
-  } else if ($("#bit-box")) $("#bit-box").hidden = true;
+  }
+  if (list) (async () => {
+    let bitList = null;
+    try { bitList = await bitEvents(); } catch (e) { bitList = null; }
+    const manual = (shows || []).filter((s) => s.date && s.date >= today);
+    const used = new Set();
+    const items = [];
+    for (const e of bitList || []) {
+      const date = String(e.datetime || e.starts_at || "").slice(0, 10);
+      if (!date || date < today) continue;
+      const m = manual.find((s) => s.date === date && !used.has(s));
+      if (m) used.add(m);
+      const v = e.venue || {};
+      const offer = (e.offers || []).find((o) => o.url && o.status !== "unavailable");
+      items.push({
+        date, time: String(e.datetime || "").slice(11, 16) || (m && m.time) || "",
+        title: (m && L(m, "title")) || e.title || "",
+        venue: (m && L(m, "place")) || v.name || "",
+        city: (m && L(m, "place")) ? "" : (v.location || [v.city, v.country].filter(Boolean).join(", ")),
+        image: (m && m.image) || "",
+        tickets: (m && m.tickets) || (offer && offer.url) || "",
+        rsvp: e.url || "",
+      });
+    }
+    for (const s of manual) if (!used.has(s)) items.push({ date: s.date, time: s.time || "", title: L(s, "title"), venue: L(s, "place"), city: "", image: s.image || "", tickets: s.tickets || "", rsvp: "" });
+    items.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const up = items.slice(0, Number(list.dataset.limit) || undefined);
+    const loc = lang === "en" ? "en-GB" : "he-IL";
+    list.replaceChildren(...(up.length ? up.map((s) => {
+      const d = new Date(s.date + "T12:00:00");
+      const head = s.title || s.venue;
+      const where = [s.title ? s.venue : "", s.city].filter(Boolean).join(" · ");
+      return h("article", { class: "show" + (s.image ? " has-img" : "") },
+        h("div", { class: "show-date", "aria-hidden": "true" }, h("b", { text: String(d.getDate()).padStart(2, "0") }), h("span", { text: d.toLocaleDateString(loc, { month: "short" }) })),
+        s.image ? h("img", { class: "show-img", src: s.image, alt: head, loading: "lazy", width: "140", height: "140" }) : null,
+        h("div", { class: "show-body" },
+          h("h3", { text: head }),
+          h("p", { class: "show-when" },
+            h("span", { text: d.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) }),
+            s.time ? h("span", { class: "sep", "aria-hidden": "true", text: "·" }) : null,
+            s.time ? h("bdi", { text: s.time }) : null),
+          where ? h("p", { class: "show-where", text: where }) : null),
+        (s.tickets || s.rsvp) ? h("div", { class: "show-actions" },
+          s.tickets ? h("a", { class: "btn small", href: s.tickets, target: "_blank", rel: "noopener", text: u("tickets") }) : null,
+          s.rsvp ? h("a", { class: "btn small ghost", href: s.rsvp, target: "_blank", rel: "noopener", text: u("rsvp") }) : null) : null);
+    }) : [h("p", { class: "empty", text: u("noShows") })]));
+    if (bitList === null) bitWidget();
+    else if (bitBox) {
+      bitBox.replaceWith(h("p", { class: "follow" }, h("a", { href: g.bandsintown.url, target: "_blank", rel: "noopener", text: u("follow") })));
+    }
+  })();
+  else if (bitBox) bitBox.hidden = true;
 
   // Music
   const f = music.featured, fb = $("#featured");

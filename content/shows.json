@@ -7,5 +7,23 @@
     "place_en": "Studio Annette, Tel Aviv",
     "place_he": "סטודיו אנט, תל אביב",
     "tickets": "https://www.eventer.co.il/9kd2f"
+  },
+  {
+    "date": "2027-03-05",
+    "title_he": "",
+    "title_en": "",
+    "image": "/images/show-2027-03-05-petah-tikva.webp"
+  },
+  {
+    "date": "2027-03-10",
+    "title_he": "",
+    "title_en": "",
+    "image": "/images/show-2027-03-10-kfar-yona.webp"
+  },
+  {
+    "date": "2027-05-21",
+    "title_he": "",
+    "title_en": "",
+    "image": "/images/show-2027-05-21-herzliya.webp"
   }
 ]
